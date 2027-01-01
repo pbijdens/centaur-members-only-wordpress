@@ -50,12 +50,12 @@ class CMCL_Auth {
         ?>
         <div class="cmcl-wrap" style="max-width:420px;">
             <?php if ($state['msg']): ?>
-                <div class="cmcl-msg" style="padding:10px;background:#e7f7e7;border:1px solid #b7e0b7;margin-bottom:10px;">
+                <div class="cmcl-msg" style="padding:10px;background:#e7f7e7 !important;color:#1e4d1e !important;border:1px solid #b7e0b7;margin-bottom:10px;">
                     <?php echo esc_html($state['msg']); ?>
                 </div>
             <?php endif; ?>
             <?php if ($state['err']): ?>
-                <div class="cmcl-err" style="padding:10px;background:#fdeaea;border:1px solid #f0b4b4;margin-bottom:10px;">
+                <div class="cmcl-err" style="padding:10px;background:#fdeaea !important;color:#8a1c1c !important;border:1px solid #f0b4b4;margin-bottom:10px;">
                     <?php echo esc_html($state['err']); ?>
                 </div>
             <?php endif; ?>
@@ -69,11 +69,11 @@ class CMCL_Auth {
                     <?php endif; ?>
                     <p>
                         <label for="cmcl_email"><strong>Email adres</strong></label><br/>
-                        <input id="cmcl_email" name="cmcl_email" type="email" required style="width:100%;padding:8px;" autocomplete="email"/>
+                        <input id="cmcl_email" name="cmcl_email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required style="width:100%;padding:8px;"/>
                     </p>
-                    <p>
+                    <div style="display:flex;justify-content:center;margin-top:20px;">
                         <button type="submit" style="padding:10px 12px;">Stuur me een code</button>
-                    </p>
+                    </div>
                 </form>
 
             <?php else: ?>
@@ -87,15 +87,20 @@ class CMCL_Auth {
                         <input type="hidden" name="cmcl_email" value="<?php echo esc_attr($state['email']); ?>"/>
                     </p>
 
+                    <div id="cmcl_code_block">
                     <p>
                         <label for="cmcl_code"><strong>6-cijferige code</strong></label><br/>
-                        <input id="cmcl_code" name="cmcl_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required style="width:100%;padding:8px;" autocomplete="one-time-code"/>
+                        <input id="cmcl_code" name="cmcl_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required style="width:100%;padding:8px;" autocomplete="one-time-code" autocorrect="off" spellcheck="false"/>
                     </p>
 
-                    <p>
-                        <button type="submit" style="padding:10px 12px;">Aanmelden</button>
-                        <button type="button" id="cmcl_restart" style="padding:10px 12px;margin-left:8px;">Opnieuw starten</button>
+                    <div style="display:flex;justify-content:center;margin-top:20px;">
+                        <button type="submit" id="cmcl_verify_btn" style="padding:10px 12px;">Aanmelden</button>
+                    </div>
+
+                    <p style="margin-top:16px;text-align:center;">
+                        Geen code ontvangen? Klik <a href="#" id="cmcl_restart">hier</a> om de code nogmaals aan te vragen.
                     </p>
+                    </div>
 
                     <?php if ($return_url): ?>
                         <input type="hidden" name="cmcl_return" value="<?php echo esc_attr($return_url); ?>" />
@@ -110,24 +115,50 @@ class CMCL_Auth {
                 (function(){
                     var remaining = <?php echo (int)$state['expires_in']; ?>;
                     var timerEl = document.getElementById('cmcl_timer');
-                    var restartBtn = document.getElementById('cmcl_restart');
+                    var restartLink = document.getElementById('cmcl_restart');
+                    var codeInput = document.getElementById('cmcl_code');
+                    var verifyBtn = document.getElementById('cmcl_verify_btn');
+                    var codeBlock = document.getElementById('cmcl_code_block');
+                    var restartUrl = window.location.href.split('?')[0] + '?cmcl_restart=1';
+
+                    // Only allow submitting once something has been entered.
+                    function syncVerifyBtn(){
+                        if (!codeInput || !verifyBtn) return;
+                        var empty = codeInput.value.trim() === '';
+                        verifyBtn.disabled = empty;
+                        verifyBtn.style.opacity = empty ? '0.5' : '';
+                        verifyBtn.style.cursor = empty ? 'not-allowed' : '';
+                    }
+                    if (codeInput) {
+                        ['input', 'change', 'keyup'].forEach(function(ev){
+                            codeInput.addEventListener(ev, syncVerifyBtn);
+                        });
+                    }
+                    syncVerifyBtn();
+
+                    // Put the cursor in the code field and make sure the field and
+                    // the button below it are on screen.
+                    if (codeInput) {
+                        try { codeInput.focus({preventScroll: true}); } catch (e) { codeInput.focus(); }
+                    }
+                    if (codeBlock && codeBlock.scrollIntoView) {
+                        codeBlock.scrollIntoView({block: 'center'});
+                    }
 
                     function tick(){
                         remaining = Math.max(0, remaining - 1);
                         if (timerEl) timerEl.textContent = remaining;
                         if (remaining <= 0) {
                             // expire UX: clear cookies server-side via a hit
-                            window.location.href = window.location.href.split('?')[0] + '?cmcl_restart=1';
+                            window.location.href = restartUrl;
                             return;
                         }
                         setTimeout(tick, 1000);
                     }
                     setTimeout(tick, 1000);
 
-                    if (restartBtn) {
-                        restartBtn.addEventListener('click', function(){
-                            window.location.href = window.location.href.split('?')[0] + '?cmcl_restart=1';
-                        });
+                    if (restartLink) {
+                        restartLink.href = restartUrl;
                     }
                 })();
                 </script>
